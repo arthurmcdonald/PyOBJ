@@ -1,0 +1,7 @@
+th AUTOM is
+  sorts Input State Output .
+  op s : -> State .
+  op f : Input State -> State .
+  op g : State -> Output .
+endth
+
