@@ -238,8 +238,8 @@ class Builder:
     Module expressions are resolved through the interpreter.
     """
 
-    def __init__(self, interp):
-        self.interp = interp
+    def __init__(self, interpreter):
+        self.interpreter = interpreter
 
     # Dispatch on the item keyword
     def add_item(self, module: Module, keyword: str, tokens: list[str], source: str = "",
@@ -277,7 +277,7 @@ class Builder:
         """``as S : T if C .`` -- OBJ3 parses and checks sort constraints but
         does not support them ("general sort constraint not currently
         handled (ignored)").  Same here."""
-        say = self.interp.say
+        say = self.interpreter.say
         if ":" not in tokens or "if" not in tokens:
             raise ObjError("syntax: as SORT : TERM if CONDITION .")
         colon = tokens.index(":")
@@ -322,7 +322,7 @@ class Builder:
         if_pos = find_depth0(tokens, "if", for_pos)
         attrs_pos = find_depth0(tokens, "[", if_pos if if_pos >= 0 else for_pos)
         declaration = tokens[:for_pos] + (tokens[attrs_pos:] if attrs_pos >= 0 else [])
-        self.interp.say("Warning: operator assertion being treated simply as a "
+        self.interpreter.say("Warning: operator assertion being treated simply as a "
                         "declaration\nfor operator: " + " ".join(tokens[:colon]))
         self.add_ops(module, "op", declaration)
 
@@ -339,7 +339,7 @@ class Builder:
         if len(tokens) < 3 or tokens[1] != "is":
             raise ObjError("syntax: dfn NAME is MODEXP .")
         name = tokens[0]
-        base = self.interp.eval_modexp(tokens[2:])
+        base = self.interpreter.eval_modexp(tokens[2:])
         principal = modexp.principal_sort(base)
         if principal is None:
             raise ObjError("In defined/dfn, module has no principal sort: " + base.name)
@@ -351,9 +351,9 @@ class Builder:
         """``vars-of [MODEXP] .`` -- copy the variable declarations of a module
         whose sorts belong to this module."""
         if tokens:
-            source_module = self.interp.eval_modexp(tokens)
-        elif self.interp.last_module is not None:
-            source_module = self.interp.last_module
+            source_module = self.interpreter.eval_modexp(tokens)
+        elif self.interpreter.last_module is not None:
+            source_module = self.interpreter.last_module
         else:
             raise ObjError("Error: no last module")
         own_sorts = set(module.sorts)
@@ -363,7 +363,7 @@ class Builder:
                 continue
             existing = existing_vars.get(var.name)
             if existing is not None and existing.sort is not var.sort:
-                self.interp.say("Warning: imported variable discarded due to conflict\n"
+                self.interpreter.say("Warning: imported variable discarded due to conflict\n"
                                 "with existing variable: " + var.name)
             elif existing is None:
                 module.vars[var.name] = Var(var.name, var.sort)
@@ -371,7 +371,7 @@ class Builder:
 
     # Imports
     def add_import(self, module, mode, tokens):
-        imported = self.interp.eval_modexp(tokens)
+        imported = self.interpreter.eval_modexp(tokens)
         module.add_import(mode, imported)
 
     # Sorts
@@ -478,7 +478,7 @@ class Builder:
         prec, gather, form, standard = make_form(name, arity, attrs)
         if attrs.assoc or attrs.comm:
             if len(arity) != 2:
-                self.interp.say("Warning: associative/commutative operator %s has bad rank"
+                self.interpreter.say("Warning: associative/commutative operator %s has bad rank"
                                 % " ".join(name))
         op = Operator(name, arity, coarity, mod.name, prec=prec, gather=gather,
                       form=form, standard=standard, assoc=attrs.assoc,
@@ -615,18 +615,18 @@ class Builder:
         module.invalidate()
         changed = False
         if module.kind == "th" and any(is_bad_rule(equation) for member in module.closure() for equation in member.eqs):
-            self.interp.say(RULEGEN_WARNING)
+            self.interpreter.say(RULEGEN_WARNING)
         for op in module.ops:
             if op.identity_src is not None and op.identity is None:
                 try:
                     identity = Parser(module).parse_one(op.identity_src, "identity")
                 except ObjError as error:
-                    self.interp.say("Warning: bad identity for operator %s: %s"
+                    self.interpreter.say("Warning: bad identity for operator %s: %s"
                                     % (" ".join(op.name), error))
                     op.identity_src = None
                     continue
                 if term_vars(identity):
-                    self.interp.say("Warning: identity expression contains a variable, ignored")
+                    self.interpreter.say("Warning: identity expression contains a variable, ignored")
                     op.identity_src = None
                     continue
                 op.identity = identity

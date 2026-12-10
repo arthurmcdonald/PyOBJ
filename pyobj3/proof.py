@@ -70,19 +70,19 @@ class Special:
 class Proof:
     """State and commands of a stepwise session; the term and the stack of
     pending conditions live on the interpreter (``last_term``, ``action_stack``)."""
-    def __init__(self, interp):
-        self.interp = interp
+    def __init__(self, interpreter):
+        self.interpreter = interpreter
 
     @property
     def module(self):
-        return self.interp.current_module()
+        return self.interpreter.current_module()
 
     @property
     def engine(self):
-        return self.interp.get_engine(self.module)
+        return self.interpreter.get_engine(self.module)
 
     def say(self, text=""):
-        self.interp.say(text)
+        self.interpreter.say(text)
 
     def show(self, term, module=None):
         """``Sort: term`` as printed after each step."""
@@ -90,16 +90,16 @@ class Proof:
         return "%s: %s" % (module.sort_of(term).name, term_to_str(term, module, True))
 
     def display(self):
-        depth = len(self.interp.action_stack)
+        depth = len(self.interpreter.action_stack)
         prefix = "condition(%d) " % depth if depth else "result "
-        self.say(prefix + self.show(self.interp.last_term))
+        self.say(prefix + self.show(self.interpreter.last_term))
 
     # Start
     def start(self, words):
-        module = self.interp.current_module()
-        term = self.interp.parse_in(module, words)
-        self.interp.action_stack = []
-        self.interp.last_term, self.interp.last_term_module = term, module
+        module = self.interpreter.current_module()
+        term = self.interpreter.parse_in(module, words)
+        self.interpreter.action_stack = []
+        self.interpreter.last_term, self.interpreter.last_term_module = term, module
 
     # Rules
     def module_rules(self, module):
@@ -119,7 +119,7 @@ class Proof:
         module = self.module
         if module_name and not (module.name == "%" and module.imports
                           and module.imports[0][1].name == module_name):
-            module = self.interp.eval_modexp([module_name])
+            module = self.interpreter.eval_modexp([module_name])
         rules = self.module_rules(module)
         if rule_id.isdigit():
             number = int(rule_id)
@@ -145,7 +145,7 @@ class Proof:
             if i > own_count and not include_imports:
                 break
             label = "[%s] " % equation.label if equation.label else ""
-            self.say("%d. %s%s ." % (i, label, self.interp.rule_text(equation, module)))
+            self.say("%d. %s%s ." % (i, label, self.interpreter.rule_text(equation, module)))
 
     def show_rule(self, words):
         if not words:
@@ -169,7 +169,7 @@ class Proof:
         self.say("  " + text)
 
     def show_pending(self):
-        stack = self.interp.action_stack
+        stack = self.interpreter.action_stack
         self.say("pending actions")
         if not stack:
             return self.say("  none")
@@ -354,8 +354,8 @@ class Proof:
     def apply(self, words: list[str]):
         if words == ["?"]:
             return self.say(HELP)
-        interp = self.interp
-        if interp.last_term is None:
+        interpreter = self.interpreter
+        if interpreter.last_term is None:
             raise ObjError("term is not defined")
         if not words:
             raise ObjError("apply: action expected")
@@ -396,10 +396,10 @@ class Proof:
             if substitution_tokens:
                 rule = self.instantiate(rule, substitution_tokens)
 
-        sort, subterm, put = self.select(interp.last_term, selectors)
+        sort, subterm, put = self.select(interpreter.last_term, selectors)
         self.applied = True
         if rule == "red" or rule == "reduction":
-            interp.last_term = put(engine.reduce(subterm))
+            interpreter.last_term = put(engine.reduce(subterm))
         elif rule == "print":
             self.say("term " + self.show(subterm))
         else:
@@ -408,19 +408,19 @@ class Proof:
                 if mode == "within":
                     rewritten = self._within(rule, sort, subterm, put)
                     if self.applied:
-                        interp.last_term = put(rewritten)
+                        interpreter.last_term = put(rewritten)
                 else:
                     result = self._try(rule, sort, subterm, put)
                     if result is not None:
                         self.applied = True
-                        interp.last_term = put(result)
+                        interpreter.last_term = put(result)
             except _Shift as shift:
                 self.applied = True
                 entry = shift.entry
                 entry["put"] = shift.put
-                entry["save"] = interp.last_term
-                interp.action_stack.append(entry)
-                interp.last_term = entry["cond"]
+                entry["save"] = interpreter.last_term
+                interpreter.action_stack.append(entry)
+                interpreter.last_term = entry["cond"]
                 if mode == "within":
                     self.say("applying rule only at first position found: "
                              + term_to_str(entry["whole"], module, True))
@@ -432,23 +432,23 @@ class Proof:
     def final(self):
         """If the condition being proved has become true or false, pop back to
         the enclosing context (applying the rule if it was true)."""
-        interp = self.interp
-        stack = interp.action_stack
+        interpreter = self.interpreter
+        stack = interpreter.action_stack
         if not stack:
             return
         engine = self.engine
-        if engine.true is not None and interp.last_term == engine.true:
+        if engine.true is not None and interpreter.last_term == engine.true:
             self.display()
             self.say("condition is satisfied, applying rule")
             self.say("shifting focus back to previous context")
             entry = stack.pop()
-            interp.last_term = entry["put"](entry["rhs"])
-        elif engine.false is not None and interp.last_term == engine.false:
+            interpreter.last_term = entry["put"](entry["rhs"])
+        elif engine.false is not None and interpreter.last_term == engine.false:
             self.display()
             self.say("condition is not satisfied, rule not applied")
             self.say("shifting focus back to previous context")
             entry = stack.pop()
-            interp.last_term = entry["whole"]
+            interpreter.last_term = entry["whole"]
 
     def instantiate(self, rule: Rule, toks) -> Rule:
         if rule.builtin:
@@ -467,7 +467,7 @@ class Proof:
             if variable is None:
                 self.say("No such variable in rule: " + part[0])
                 raise ObjError("Error: specified substitution contains an error")
-            value = self.interp.parse_in(module, part[2:])
+            value = self.interpreter.parse_in(module, part[2:])
             if not module.order.leq(module.sort_of(value), variable.sort):
                 self.say("Warning: term sort is incompatible with variable sort")
                 value = App(retract_op(module.sort_of(value), variable.sort), (value,))
