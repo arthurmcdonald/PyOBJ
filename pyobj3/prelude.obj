@@ -1,0 +1,267 @@
+*** OBJ standard prelude (Python port).
+
+*** Derived from the OBJ3 prelude (obj3sp.obj).  The built-in equations
+*** ("bq") now carry Python expressions instead of Lisp: the variables of the
+*** left-hand side are bound to the Python values of the matched built-in
+*** constants (int, Fraction, float, str); a rule is skipped if a variable of
+*** a built-in sort is bound to a non-constant term.  The helpers equal(),
+*** similar(), quo(), rem(), sqrt(), ... are available (see engine.py).
+
+obj UNIVERSAL is
+  sort Universal .
+endo
+
+obj TRUTH-VALUE is
+  sort Bool .
+  op false : -> Bool .
+  op true : -> Bool .
+endo
+
+obj TRUTH is
+  pr TRUTH-VALUE .
+  pr UNIVERSAL .
+  op if_then_else_fi : Bool Universal Universal -> Universal
+     [polymorphic obj_BOOL$if_resolver strategy (1 0) gather (& & &) prec 0] .
+  op _==_ : Universal Universal -> Bool [strategy (1 2 0) prec 51] .
+  op _=/=_ : Universal Universal -> Bool [strategy (1 2 0) prec 51] .
+  var XU YU : Universal .
+  eq if true then XU else YU fi = XU .
+  eq if false then XU else YU fi = YU .
+  bq XU == YU = equal(XU, YU) .
+  bq XU =/= YU = not equal(XU, YU) .
+endo
+
+obj BOOL is
+  pr TRUTH .
+  op _and_ : Bool Bool -> Bool [assoc comm idr: true strat (1 2 0) gather (e E) prec 55] .
+  op _or_ : Bool Bool -> Bool [assoc comm idr: false strat (1 2 0) gather (e E) prec 59] .
+  op _xor_ : Bool Bool -> Bool [assoc comm idr: false strat (1 2 0) gather (e E) prec 57] .
+  op not_ : Bool -> Bool [prec 53] .
+  op _implies_ : Bool Bool -> Bool [gather (e E) prec 61] .
+  vars A B : Bool .
+  eq not true = false .
+  eq not false = true .
+  eq false and A = false .
+  eq true or A = true .
+  eq A implies B = (not A) or B .
+  eq true xor true = false .
+endo
+
+obj IDENTICAL is
+  pr BOOL .
+  op _===_ : Universal Universal -> Bool [strategy (0) prec 51] .
+  op _=/==_ : Universal Universal -> Bool [strategy (0) prec 51] .
+  var XU YU : Universal .
+  bq XU === YU = similar(XU, YU) .
+  bq XU =/== YU = not similar(XU, YU) .
+endo
+
+obj NZNAT is
+  bsort NzNat .
+  pr BOOL .
+  op _+_ : NzNat NzNat -> NzNat [assoc comm prec 33] .
+  op d : NzNat NzNat -> NzNat [comm] .
+  op _*_ : NzNat NzNat -> NzNat [assoc comm idr: 1 prec 31] .
+  op quot : NzNat NzNat -> NzNat [gather (E e) prec 31] .
+  op _<_ : NzNat NzNat -> Bool [prec 51] .
+  op _<=_ : NzNat NzNat -> Bool [prec 51] .
+  op _>_ : NzNat NzNat -> Bool [prec 51] .
+  op _>=_ : NzNat NzNat -> Bool [prec 51] .
+  op s_ : NzNat -> NzNat [prec 15] .
+  vars NN NM : NzNat .
+  bq NN + NM = NN + NM .
+  bq d(NN,NM) = 1 if NN == NM else abs(NN - NM) .
+  bq NN * NM = NN * NM .
+  bq quot(NN,NM) = NN // NM if NN > NM else 1 .
+  bq NN < NM = NN < NM .
+  bq NN <= NM = NN <= NM .
+  bq NN > NM = NN > NM .
+  bq NN >= NM = NN >= NM .
+  bq s NN = NN + 1 .
+endo
+
+obj NAT is
+  bsort Nat .
+  pr NZNAT .
+  bsort Zero .
+  subsorts NzNat < Nat .
+  subsorts Zero < Nat .
+  op _+_ : Nat Nat -> Nat [assoc comm idr: 0 prec 33] .
+  op sd : Nat Nat -> Nat [comm] .
+  op _*_ : Nat Nat -> Nat [assoc comm idr: 1 prec 31] .
+  op _quo_ : Nat NzNat -> Nat [gather (E e) prec 31] .
+  op _rem_ : Nat NzNat -> Nat [gather (E e) prec 31] .
+  op _divides_ : NzNat Nat -> Bool [prec 51] .
+  op _<_ : Nat Nat -> Bool [prec 51] .
+  op _<=_ : Nat Nat -> Bool [prec 51] .
+  op _>_ : Nat Nat -> Bool [prec 51] .
+  op _>=_ : Nat Nat -> Bool [prec 51] .
+  op s_ : Nat -> NzNat [prec 15] .
+  op p_ : NzNat -> Nat [prec 15] .
+  var M N : Nat .
+  var NN : NzNat .
+  bq sd(M,N) = abs(M - N) .
+  eq N * 0 = 0 .
+  bq M quo NN = M // NN .
+  bq M rem NN = M % NN .
+  bq NN divides M = M % NN == 0 .
+  eq N < 0 = false .
+  eq 0 < NN = true .
+  eq NN <= 0 = false .
+  eq 0 <= N = true .
+  eq 0 > N = false .
+  eq NN > 0 = true .
+  eq 0 >= NN = false .
+  eq N >= 0 = true .
+  eq s 0 = 1 .
+  bq p NN = NN - 1 .
+endo
+
+obj INT is
+  bsort Int .
+  bsort NzInt .
+  pr NAT .
+  subsorts Nat < Int .
+  subsorts NzNat < NzInt < Int .
+  op -_ : Int -> Int [prec 15] .
+  op -_ : NzInt -> NzInt [prec 15] .
+  op _+_ : Int Int -> Int [assoc comm idr: 0 prec 33] .
+  op _-_ : Int Int -> Int [gather (E e) prec 33] .
+  op _*_ : Int Int -> Int [assoc comm idr: 1 prec 31] .
+  op _*_ : NzInt NzInt -> NzInt [assoc comm idr: 1 prec 31] .
+  op _quo_ : Int NzInt -> Int [gather (E e) prec 31] .
+  op _rem_ : Int NzInt -> Int [gather (E e) prec 31] .
+  op _divides_ : NzInt Int -> Bool [prec 51] .
+  op _<_ : Int Int -> Bool [prec 51] .
+  op _<=_ : Int Int -> Bool [prec 51] .
+  op _>_ : Int Int -> Bool [prec 51] .
+  op _>=_ : Int Int -> Bool [prec 51] .
+  op s_ : Int -> Int [prec 15] .
+  vars I J : Int .
+  var NJ : NzInt .
+  bq - I = -I .
+  bq I + J = I + J .
+  eq I - J = I + (- J) .
+  bq I * J = I * J .
+  bq I quo NJ = quo(I, NJ) .
+  bq I rem NJ = rem(I, NJ) .
+  bq NJ divides I = rem(I, NJ) == 0 .
+  bq I < J = I < J .
+  bq I <= J = I <= J .
+  bq I > J = I > J .
+  bq I >= J = I >= J .
+  eq s I = 1 + I .
+endo
+
+obj RAT is
+  bsort Rat .
+  bsort NzRat .
+  pr INT .
+  subsorts Int < Rat .
+  subsorts NzInt < NzRat < Rat .
+  op -_ : Rat -> Rat [prec 15] .
+  op -_ : NzRat -> NzRat [prec 15] .
+  op _+_ : Rat Rat -> Rat [assoc comm idr: 0 prec 33] .
+  op _-_ : Rat Rat -> Rat [gather (E e) prec 33] .
+  op _*_ : Rat Rat -> Rat [assoc comm idr: 1 prec 31] .
+  op _*_ : NzRat NzRat -> NzRat [assoc comm idr: 1 prec 31] .
+  op _/_ : Rat NzRat -> Rat [gather (E e) prec 31] .
+  op _/_ : NzRat NzRat -> NzRat [gather (E e) prec 31] .
+  op _rem_ : Rat NzRat -> Rat [gather (E e) prec 31] .
+  op _<_ : Rat Rat -> Bool [prec 51] .
+  op _<=_ : Rat Rat -> Bool [prec 51] .
+  op _>_ : Rat Rat -> Bool [prec 51] .
+  op _>=_ : Rat Rat -> Bool [prec 51] .
+  vars R S : Rat .
+  vars NS : NzRat .
+  bq - R = -R .
+  bq R + S = R + S .
+  eq R - S = R + (- S) .
+  bq R * S = R * S .
+  bq R / NS = Fraction(R) / Fraction(NS) .
+  bq R rem NS = R - NS * trunc(Fraction(R) / Fraction(NS)) .
+  bq R < S = R < S .
+  bq R <= S = R <= S .
+  bq R > S = R > S .
+  bq R >= S = R >= S .
+endo
+
+obj ID is
+  bsort Id .
+  pr BOOL .
+  op _<_ : Id Id -> Bool [prec 51] .
+  vars X Y : Id .
+  bq X < Y = X < Y .
+endo
+
+obj QID is
+  --- quoted identifiers: tokens starting with '
+  bsort Id .
+endo
+
+obj QIDL is
+  pr QID .
+  pr BOOL .
+  op _<_ : Id Id -> Bool [prec 51] .
+  vars X Y : Id .
+  bq X < Y = X < Y .
+endo
+
+th TRIV is
+  sort Elt .
+endth
+
+obj FLOAT is
+  bsort Float .
+  pr BOOL .
+  op -_ : Float -> Float [prec 15] .
+  op _+_ : Float Float -> Float [assoc comm prec 33] .
+  op _-_ : Float Float -> Float [gather (E e) prec 33] .
+  op _*_ : Float Float -> Float [assoc comm prec 31] .
+  op _/_ : Float Float -> Float [gather (E e) prec 31] .
+  op _rem_ : Float Float -> Float [gather (E e) prec 31] .
+  op exp : Float -> Float .
+  op log : Float -> Float .
+  op sqrt : Float -> Float .
+  op abs : Float -> Float .
+  op sin : Float -> Float .
+  op cos : Float -> Float .
+  op atan : Float -> Float .
+  op pi : -> Float .
+  op _<_ : Float Float -> Bool [prec 51] .
+  op _<=_ : Float Float -> Bool [prec 51] .
+  op _>_ : Float Float -> Bool [prec 51] .
+  op _>=_ : Float Float -> Bool [prec 51] .
+  op _=[_]_ : Float Float Float -> Bool [prec 51] .
+  vars X Y Z : Float .
+  bq X + Y = X + Y .
+  bq - X = -X .
+  bq X - Y = X - Y .
+  bq X * Y = X * Y .
+  bq X / Y = X / Y .
+  bq X rem Y = math.fmod(X, Y) .
+  bq exp(X) = exp(X) .
+  bq log(X) = log(X) .
+  bq sqrt(X) = sqrt(X) .
+  bq abs(X) = abs(X) .
+  bq sin(X) = sin(X) .
+  bq cos(X) = cos(X) .
+  bq atan(X) = atan(X) .
+  bq pi = pi .
+  bq X < Y = X < Y .
+  bq X <= Y = X <= Y .
+  bq X > Y = X > Y .
+  bq X >= Y = X >= Y .
+  bq (X =[ Z ] Y) = abs(X - Y) < Z .
+endo
+
+obj 2TUPLE[X :: TRIV, Y :: TRIV] is
+  sort 2Tuple .
+  op <<_;_>> : Elt.X Elt.Y -> 2Tuple .
+  op 1*_ : 2Tuple -> Elt.X .
+  op 2*_ : 2Tuple -> Elt.Y .
+  var E1 : Elt.X .
+  var E2 : Elt.Y .
+  eq 1* << E1 ; E2 >> = E1 .
+  eq 2* << E1 ; E2 >> = E2 .
+endo
